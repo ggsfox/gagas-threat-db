@@ -1,0 +1,38 @@
+name: Update Malware Hash DB
+
+on:
+  schedule:
+    - cron: "0 */6 * * *" # Jalan otomatis setiap 6 jam sekali
+  workflow_dispatch:       # Bisa dijalankan manual kapan saja
+
+permissions:
+  contents: write
+
+jobs:
+  update-db:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ambil 100 Hash Terbaru dari MalwareBazaar
+        env:
+          AUTH_KEY: ${{ secrets.ABUSECH_AUTH_KEY }}
+        run: |
+          echo "# Database Hash SHA-256 (GAGAS Security Auto-Update)" > database_virus.txt
+          echo "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f" >> database_virus.txt
+          curl -s -X POST "https://mb-api.abuse.ch/api/v1/" \
+            -H "Auth-Key: $AUTH_KEY" \
+            -d "query=get_recent&selector=100" \
+            | grep -oE '"sha256_hash"[[:space:]]*:[[:space:]]*"[a-fA-F0-9]{64}"' \
+            | grep -oE '[a-fA-F0-9]{64}' \
+            | tr '[:upper:]' '[:lower:]' \
+            | sort -u >> database_virus.txt
+
+      - name: Simpan database_virus.txt ke GitHub
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add database_virus.txt
+          git diff --staged --quiet || git commit -m "chore: update malware hash database"
+          git push
